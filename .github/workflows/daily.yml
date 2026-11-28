@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "17 19 * * *" # 03:17 Beijing time
   workflow_dispatch:
+    inputs:
+      max_renders:
+        description: "Max previews per source this run"
+        default: "600"
 
 permissions:
   contents: write
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  catalog:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -40,3 +44,110 @@ jobs:
             git commit -m "catalog $(date -u +%Y-%m-%d)"
             git push
           fi
+
+  previews:
+    needs: catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: hyperframes
+            repo: heygen-com/hyperframes
+          - source: remocn
+            repo: Remocn/remocn
+          - source: snapcn
+            repo: shadcn-labs/snapcn
+          - source: remotion-bits
+            repo: av/remotion-bits
+    env:
+      SRC_DIR: ${{ github.workspace }}/src
+      PREVIEWS_DIR: ${{ github.workspace }}/previews
+      OUT_DIR: ${{ github.workspace }}/out
+      MAX_RENDERS: ${{ inputs.max_renders || '600' }}
+      TIME_BUDGET: "18000"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # the catalog job may just have pushed
+      - name: Previous previews (manifest only)
+        run: |
+          mkdir -p previews
+          if git fetch --depth 1 origin previews 2>/dev/null; then
+            git show FETCH_HEAD:manifest.json > previews/manifest.json || true
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-cjk > /dev/null
+      - name: Source checkout
+        run: |
+          if [ "${{ matrix.source }}" = hyperframes ]; then
+            git clone -q --depth 1 --filter=blob:none --sparse https://github.com/${{ matrix.repo }}.git src
+            git -C src sparse-checkout set registry/blocks registry/components registry/examples
+          else
+            git clone -q --depth 1 https://github.com/${{ matrix.repo }}.git src
+          fi
+      - if: matrix.source == 'remocn'
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        working-directory: src
+        run: |
+          case "${{ matrix.source }}" in
+            hyperframes) npx -y hyperframes@0.8.221 browser ensure ;;
+            remocn) bun install --frozen-lockfile ;;
+            snapcn) npx -y pnpm@10 install --frozen-lockfile ;;
+            remotion-bits) npm ci --no-audit --no-fund && (cd demo && npm ci --no-audit --no-fund) ;;
+          esac
+      - name: Render previews
+        run: python render/run.py ${{ matrix.source }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: previews-${{ matrix.source }}
+          path: out/${{ matrix.source }}
+          retention-days: 3
+          if-no-files-found: ignore
+
+  merge:
+    needs: previews
+    if: always() && needs.previews.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Previews branch
+        run: |
+          if git ls-remote --exit-code --heads origin previews > /dev/null; then
+            git clone -q --depth 1 --branch previews "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" previews
+          else
+            mkdir previews && cd previews && git init -q -b previews
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: previews-*
+          path: artifacts
+      - name: Merge
+        env:
+          PREVIEWS_DIR: ${{ github.workspace }}/previews
+        run: |
+          mkdir -p artifacts
+          for d in artifacts/previews-*; do [ -d "$d" ] && mv "$d" "artifacts/${d#artifacts/previews-}"; done
+          python render/merge.py artifacts
+      - name: Push previews branch
+        working-directory: previews
+        run: |
+          git config user.name "mibobo-catalog-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -q -m "previews $(date -u +%Y-%m-%d)"
+          git push origin HEAD:previews

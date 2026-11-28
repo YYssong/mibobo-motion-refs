@@ -66,7 +66,12 @@ def remocn():
 
 
 def snapcn():
-    return _shadcn_items("snapcn", "shadcn-labs/snapcn", "main", "public/r/registry.json", "component", "remotion", {"registry:lib"}, item_dir="registry/snap-cn")
+    # public/r/registry.json also lists the paid "pro" components, whose code is not public:
+    # keep only the ones that ship a public/r/<name>.json.
+    tree = gh("repos/shadcn-labs/snapcn/git/trees/HEAD", recursive="1")["tree"]
+    free = {p["path"][len("public/r/"):-5] for p in tree if p["path"].startswith("public/r/") and p["path"].endswith(".json")}
+    items = _shadcn_items("snapcn", "shadcn-labs/snapcn", "main", "public/r/registry.json", "component", "remotion", {"registry:lib"}, item_dir="registry/snap-cn")
+    return [it for it in items if it["name"] in free]
 
 
 def remotion_bits():
