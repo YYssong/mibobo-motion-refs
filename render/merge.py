@@ -1,6 +1,6 @@
 """Merge per-source render results into the previews branch checkout:  python render/merge.py <artifacts-dir>
 
-<artifacts-dir>/<source>/ (or <source>.s<shard>/ for a sharded source) holds results.json plus <name>.mp4 / <name>.jpg from render/run.py.
+<artifacts-dir>/<source>/ (or <source>.s<shard>/ for a sharded source) holds results.json plus <name>.mp4 / <name>.hd.mp4 / <name>.jpg from render/run.py.
 Updates $PREVIEWS_DIR/manifest.json, copies the files in, and drops previews of items no longer in the catalog.
 """
 import json
@@ -27,9 +27,9 @@ def main(art):
         for item_id, r in json.loads(res_file.read_text("utf-8")).items():
             name = item_id.split(":", 1)[1]
             if r["ok"]:
-                for ext in ("mp4", "jpg"):
+                for ext in ("mp4", "hd.mp4", "jpg"):
                     shutil.copy(src_dir / f"{name}.{ext}", dest / f"{name}.{ext}")
-                man["items"][item_id] = {"v": r["v"], "mp4": f"{source}/{name}.mp4", "jpg": f"{source}/{name}.jpg", "dur": r.get("dur")}
+                man["items"][item_id] = {"v": r["v"], "mp4": f"{source}/{name}.mp4", "hd": f"{source}/{name}.hd.mp4", "jpg": f"{source}/{name}.jpg", "dur": r.get("dur")}
                 man["failed"].pop(item_id, None)
             else:
                 # Keep an older preview if there is one; just remember not to retry this version for a while.
@@ -38,8 +38,9 @@ def main(art):
     live = {it["id"] for it in json.loads(c.CATALOG.read_text("utf-8"))["items"]}
     for item_id in [i for i in man["items"] if i not in live]:
         entry = man["items"].pop(item_id)
-        for key in ("mp4", "jpg"):
-            (c.PREVIEWS / entry[key]).unlink(missing_ok=True)
+        for key in ("mp4", "hd", "jpg"):
+            if entry.get(key):
+                (c.PREVIEWS / entry[key]).unlink(missing_ok=True)
     man["failed"] = {k: v for k, v in man["failed"].items() if k in live}
 
     man["generatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

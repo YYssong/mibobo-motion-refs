@@ -35,7 +35,7 @@ mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录�
 
 ## 预览
 
-`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。条目多的来源分片并行：HyperFrames 3 台、remocn 4 台 runner，每台渲染待做列表里每隔 n 个取一个（环境变量 `SHARD=i/n`，产物名 `previews-<来源>.s<i>`）；公开仓库的 Actions 不收费，渲染也不用 token。产物：480 px 宽、整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4，加一张取在动画后段的 jpg；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
+`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。条目多的来源分片并行：HyperFrames 3 台、remocn 4 台 runner，每台渲染待做列表里每隔 n 个取一个（环境变量 `SHARD=i/n`，产物名 `previews-<来源>.s<i>`）；公开仓库的 Actions 不收费，渲染也不用 token。产物：两份整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4，`<名字>.mp4` 480 px 宽，卡片里鼠标移上去播；`<名字>.hd.mp4` 最宽 960 px（原片更小时不放大），点预览放大时播；再加一张 480 px、取在动画后段的 jpg。manifest 里没有 `hd` 的旧预览会重新渲染一次。remocn 的 composition 是 1280×720，用 `--scale=0.75` 渲染到 960 px；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
 
 | 来源 | 怎么渲染 |
 |---|---|

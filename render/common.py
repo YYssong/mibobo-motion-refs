@@ -14,7 +14,8 @@ MAX_RENDERS = int(os.environ.get("MAX_RENDERS", "600"))
 # SHARD="i/n": this job renders every n-th pending item starting at i, so a big backlog runs on n runners at once.
 SHARD_INDEX, SHARD_COUNT = (int(x) for x in os.environ.get("SHARD", "0/1").split("/"))
 RETRY_FAILED_DAYS = 14
-WIDTH, MAX_SECONDS, MAX_SPEEDUP = 480, 6.0, 2.5
+# WIDTH: the small copy that plays inside the card. HD_WIDTH: the copy for the zoom window (never upscaled).
+WIDTH, HD_WIDTH, MAX_SECONDS, MAX_SPEEDUP = 480, 960, 6.0, 2.5
 # Stop starting new renders after this many seconds, so a job always ends inside the runner's 6 h and
 # the merge still gets what was done; the rest is picked up the next day.
 DEADLINE = time.time() + float(os.environ.get("TIME_BUDGET", str(5 * 3600)))
@@ -46,7 +47,7 @@ def manifest():
 
 def needs_render(item_id, version, man):
     done = man["items"].get(item_id)
-    if done and done["v"] == version:
+    if done and done["v"] == version and done.get("hd"):  # previews from before the HD copy are redone once
         return False
     failed = man["failed"].get(item_id)
     if failed and failed["v"] == version and time.time() - failed.get("at", 0) < RETRY_FAILED_DAYS * 86400:
@@ -71,18 +72,25 @@ def _is_blank(jpg):
     return float(tags.get("lavfi.signalstats.YMAX", 255)) - float(tags.get("lavfi.signalstats.YMIN", 0)) < 12
 
 
+def _encode(raw, out, speed, scale, crf):
+    return sh(["ffmpeg", "-loglevel", "error", "-y", "-i", str(raw), "-an", "-t", str(MAX_SECONDS),
+               "-vf", f"setpts=PTS/{speed:.3f},scale={scale}:-2:flags=lanczos,fps=24",
+               "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], 180)
+
+
 def make_preview(raw, source, name):
-    """raw mp4 -> OUT/<source>/<name>.mp4 (<= 6 s: whole animation, sped up at most 2.5x) and .jpg. Returns (ok, info)."""
+    """raw mp4 -> OUT/<source>/<name>.mp4 (480 px), <name>.hd.mp4 (up to 960 px) and .jpg.
+    Both videos are <= 6 s: the whole animation, sped up at most 2.5x. Returns (ok, info)."""
     dst = OUT / source
     dst.mkdir(parents=True, exist_ok=True)
     dur = duration(raw)
     if dur <= 0:
         return False, "empty render"
     speed = min(max(dur / MAX_SECONDS, 1.0), MAX_SPEEDUP)
-    mp4, jpg = dst / f"{name}.mp4", dst / f"{name}.jpg"
-    ok, out = sh(["ffmpeg", "-loglevel", "error", "-y", "-i", str(raw), "-an", "-t", str(MAX_SECONDS),
-                  "-vf", f"setpts=PTS/{speed:.3f},scale={WIDTH}:-2:flags=lanczos,fps=24",
-                  "-c:v", "libx264", "-crf", "30", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)], 120)
+    mp4, hd, jpg = dst / f"{name}.mp4", dst / f"{name}.hd.mp4", dst / f"{name}.jpg"
+    ok, out = _encode(raw, mp4, speed, WIDTH, 30)
+    if ok:
+        ok, out = _encode(raw, hd, speed, f"'min({HD_WIDTH},iw)'", 27)
     if not ok:
         return False, f"ffmpeg: {out[-200:]}"
     shown = min(dur, MAX_SECONDS * speed)
@@ -93,10 +101,10 @@ def make_preview(raw, source, name):
             blank = False
             break
     if blank:
-        mp4.unlink(missing_ok=True)
-        jpg.unlink(missing_ok=True)
+        for f in (mp4, hd, jpg):
+            f.unlink(missing_ok=True)
         return False, "blank frames"
-    return True, {"dur": round(min(dur / speed, MAX_SECONDS), 2), "speed": round(speed, 2), "bytes": mp4.stat().st_size + jpg.stat().st_size}
+    return True, {"dur": round(min(dur / speed, MAX_SECONDS), 2), "speed": round(speed, 2), "bytes": mp4.stat().st_size + hd.stat().st_size + jpg.stat().st_size}
 
 
 def write_results(source, results):

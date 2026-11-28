@@ -98,8 +98,9 @@ def remocn():
         if c.out_of_time():
             break
         raw = bundle.parent / f"{it['name']}.mp4"
+        # remocn compositions are 1280x720; 0.75 gives the 960 px the zoom window needs.
         ok, out = c.sh(["npx", "remotion", "render", str(bundle), it["name"], str(raw), "--props", json.dumps({"names": [it["name"]]}),
-                        "--scale=0.5", "--concurrency=2", "--timeout=60000", "--log=error"], timeout=240, cwd=SRC)
+                        "--scale=0.75", "--concurrency=2", "--timeout=60000", "--log=error"], timeout=300, cwd=SRC)
         finish(it, v, raw, ok and raw.exists(), out, results, "remocn")
         raw.unlink(missing_ok=True)
     c.write_results("remocn", results)
