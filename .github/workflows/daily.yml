@@ -1,0 +1,42 @@
+name: daily catalog
+
+on:
+  schedule:
+    - cron: "17 19 * * *" # 03:17 Beijing time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-catalog
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Token on mibobo.top used only to translate new descriptions into Chinese.
+          # Give it a small quota; without it the catalog still updates, new items stay English.
+          MIBOBO_API_KEY: ${{ secrets.MIBOBO_TRANSLATE_KEY }}
+          MIBOBO_TRANSLATE_MODEL: ${{ vars.MIBOBO_TRANSLATE_MODEL }}
+        run: python scripts/build.py
+      - name: Commit if changed
+        run: |
+          git config user.name "mibobo-catalog-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "catalog $(date -u +%Y-%m-%d)"
+            git push
+          fi

@@ -1,0 +1,42 @@
+# mibobo-motion-refs
+
+mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录：网上 Remotion 和 HyperFrames 的现成动画、组件、模板、社区项目。**只收录、标注来源，不镜像代码**，客户在页面上挑一个，把一段话复制给自己的 AI，AI 去原作者那里取代码。
+
+每天北京时间 03:17 由 GitHub Actions（`.github/workflows/daily.yml`）跑 `scripts/build.py`，结果有变化就提交 `data/motion-refs.json`。画布 nginx 的 `/motion-refs.json` 转发 `raw.githubusercontent.com/<本仓库>/main/data/motion-refs.json` 并缓存 1 小时，所以**本仓库必须是公开仓库**，名字改了要同步改画布的 `nginx.conf`。
+
+## 来源
+
+| 来源 | 怎么取 | 条目 |
+|---|---|---|
+| [HyperFrames registry](https://github.com/heygen-com/hyperframes)（Apache-2.0） | `registry/registry.json` + 每个条目的 `registry-item.json` | 动画片段、组件、示例 |
+| [Remotion 官方模板](https://www.remotion.dev/templates) | GitHub API 列 `remotion-dev` 下 `template-*` 仓库 | 模板 |
+| [remocn](https://github.com/Remocn/remocn)（MIT） | `registry/{remocn,remocn-templates,remocn-ui,remocn-icons}/registry.json` | 组件、模板、图标 |
+| [snapcn](https://github.com/shadcn-labs/snapcn)（MIT） | `public/r/registry.json` | 组件 |
+| [Remotion Bits](https://github.com/av/remotion-bits)（许可证取 npm 上写的） | `registry.json` | 组件 |
+| GitHub 社区项目 | 搜索 `topic:remotion`、`topic:hyperframes` 和名字/简介里带这两个词的仓库，`stars:>=20`，不要 fork | 社区项目 |
+| [awesome-remotion](https://github.com/jacksonwuu/awesome-remotion)（CC0） | 解析 `readme.md` 里模板、组件、示例、完整项目、动画、字幕、案例几节的链接；GitHub 仓库同样要 20 星 | 社区项目、资源链接 |
+| LottieFiles | 写死一条链接 | 资源链接 |
+
+辅助类条目（`registry:lib`、util、hook）不收。
+
+## 去重
+
+1. 同一个 id，或同一个链接从两个来源进来，留先出现的（来源按上表顺序）。
+2. 只有链接的资源条目（网站、模板介绍页），已经有同名模板或仓库的，去掉。
+3. 不同来源里同名的动画：同一个框架只留第一个；不同框架合成一张卡片，另一个版本放进 `alt`（页面上显示「也有 Remotion 版」）。同一来源里重名的不合并（是不同的东西）。
+
+## 出错时
+
+某个来源失败：沿用前一天该来源的条目，`sources[].ok=false` 并带错误信息。条目总数比前一天少三分之一以上：不写文件，脚本退出码 1，Actions 失败（GitHub 会给仓库主人发邮件）。
+
+## 中文简介
+
+`scripts/translate.py` 用 mibobo 的 `/v1/chat/completions` 把英文简介翻成中文，按原文哈希缓存在 `data/zh-cache.json`，每段只翻一次。需要仓库 secret `MIBOBO_TRANSLATE_KEY`（建议单独建一个限额很小的令牌），模型用仓库变量 `MIBOBO_TRANSLATE_MODEL`，不设就是 `gpt-6.2-sol`。没有 key 时目录照常更新，新条目先显示英文。
+
+## 本机运行
+
+```bash
+GITHUB_TOKEN=$(gh auth token) python3 scripts/build.py
+```
+
+只用 Python 标准库。约 2 分钟（HyperFrames 要取 456 个文件，GitHub 搜索约 40 次请求）。环境变量 `MIN_STARS` 改收录门槛，`MAX_TRANSLATE` 限制一次最多翻多少段。
