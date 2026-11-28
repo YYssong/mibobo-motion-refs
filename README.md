@@ -31,11 +31,11 @@ mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录�
 
 ## 中文简介
 
-`scripts/translate.py` 用 mibobo 的 `/v1/chat/completions` 把英文简介翻成中文，按原文哈希缓存在 `data/zh-cache.json`，每段只翻一次。需要仓库 secret `MIBOBO_TRANSLATE_KEY`（建议单独建一个限额很小的令牌），模型用仓库变量 `MIBOBO_TRANSLATE_MODEL`，不设就是 `gpt-6.2-sol`。没有 key 时目录照常更新，新条目先显示英文。
+`scripts/translate.py` 用 mibobo 的 `/v1/chat/completions` 把英文简介翻成中文，按原文哈希缓存在 `data/zh-cache.json`，每段只翻一次。需要仓库 secret `MIBOBO_TRANSLATE_KEY`（建议单独建一个限额很小的令牌），模型用仓库变量 `MIBOBO_TRANSLATE_MODEL`，不设就是 `gpt-6.2-sol`。没有 key 时目录照常更新，新条目先显示英文。整个目录（约 1900 段、23 万英文字符）全翻一遍约 6 万输入 token、8 万输出 token，之后每天只翻新增的。
 
 ## 预览
 
-`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。产物：480 px 宽、整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4，加一张取在动画后段的 jpg；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
+`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。条目多的来源分片并行：HyperFrames 3 台、remocn 4 台 runner，每台渲染待做列表里每隔 n 个取一个（环境变量 `SHARD=i/n`，产物名 `previews-<来源>.s<i>`）；公开仓库的 Actions 不收费，渲染也不用 token。产物：480 px 宽、整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4，加一张取在动画后段的 jpg；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
 
 | 来源 | 怎么渲染 |
 |---|---|
@@ -44,7 +44,7 @@ mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录�
 | snapcn | 有官方演示视频的（`lib/demo-manifest.json`）直接下载 `media.snapcn.dev/demos/<名字>.mp4`；其余用 `render/snapcn-render-many.mts`（照 snapcn 自己的 `render-one.mts`，打包一次渲染多个） |
 | Remotion Bits | 为 `docs/src/bits/examples/` 下的示例生成一个 root，放进它的 `demo/` 项目里打包渲染；只有组件、没有示例文件的条目没有预览 |
 
-手动跑一次可以在 Actions 页点 `Run workflow`，`max_renders` 填每个来源最多渲染几个。
+手动跑一次可以在 Actions 页点 `Run workflow`，`max_renders` 填每个来源最多渲染几个（分片时是每片）。只想马上更新目录和中文简介时，取消勾选 `previews`：这样的运行不排在正在渲染的运行后面。
 
 ## 本机运行
 

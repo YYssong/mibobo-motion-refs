@@ -41,8 +41,9 @@ def todo(items, version_of):
         v = version_of(it)
         if v and c.needs_render(it["id"], v, man):
             picked.append((it, v))
-    print(f"{len(picked)} of {len(items)} need a preview (limit {c.MAX_RENDERS})")
-    return picked[: c.MAX_RENDERS]
+    mine = picked[c.SHARD_INDEX :: c.SHARD_COUNT]
+    print(f"{len(picked)} of {len(items)} need a preview; shard {c.SHARD_INDEX}/{c.SHARD_COUNT} takes {len(mine)} (limit {c.MAX_RENDERS})")
+    return mine[: c.MAX_RENDERS]
 
 
 def finish(it, v, raw, ok, info, results, source):

@@ -11,6 +11,8 @@ CATALOG = ROOT / "data" / "motion-refs.json"
 PREVIEWS = Path(os.environ.get("PREVIEWS_DIR", ROOT / "previews"))
 OUT = Path(os.environ.get("OUT_DIR", ROOT / "out"))
 MAX_RENDERS = int(os.environ.get("MAX_RENDERS", "600"))
+# SHARD="i/n": this job renders every n-th pending item starting at i, so a big backlog runs on n runners at once.
+SHARD_INDEX, SHARD_COUNT = (int(x) for x in os.environ.get("SHARD", "0/1").split("/"))
 RETRY_FAILED_DAYS = 14
 WIDTH, MAX_SECONDS, MAX_SPEEDUP = 480, 6.0, 2.5
 # Stop starting new renders after this many seconds, so a job always ends inside the runner's 6 h and

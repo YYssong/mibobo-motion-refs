@@ -8,12 +8,17 @@ on:
       max_renders:
         description: "Max previews per source this run"
         default: "600"
+      previews:
+        description: "Render previews too (off = catalog and translation only, runs at once)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: daily-catalog
+  # A catalog-only run does not wait behind a long render run.
+  group: ${{ inputs.previews == false && 'catalog-only' || 'daily-catalog' }}
   cancel-in-progress: false
 
 jobs:
@@ -47,26 +52,30 @@ jobs:
 
   previews:
     needs: catalog
+    if: inputs.previews != false
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
+        # Big sources are split into shards (every n-th pending item), each on its own runner.
         include:
-          - source: hyperframes
-            repo: heygen-com/hyperframes
-          - source: remocn
-            repo: Remocn/remocn
-          - source: snapcn
-            repo: shadcn-labs/snapcn
-          - source: remotion-bits
-            repo: av/remotion-bits
+          - { source: hyperframes, repo: heygen-com/hyperframes, part: 0, of: 3 }
+          - { source: hyperframes, repo: heygen-com/hyperframes, part: 1, of: 3 }
+          - { source: hyperframes, repo: heygen-com/hyperframes, part: 2, of: 3 }
+          - { source: remocn, repo: Remocn/remocn, part: 0, of: 4 }
+          - { source: remocn, repo: Remocn/remocn, part: 1, of: 4 }
+          - { source: remocn, repo: Remocn/remocn, part: 2, of: 4 }
+          - { source: remocn, repo: Remocn/remocn, part: 3, of: 4 }
+          - { source: snapcn, repo: shadcn-labs/snapcn, part: 0, of: 1 }
+          - { source: remotion-bits, repo: av/remotion-bits, part: 0, of: 1 }
     env:
       SRC_DIR: ${{ github.workspace }}/src
       PREVIEWS_DIR: ${{ github.workspace }}/previews
       OUT_DIR: ${{ github.workspace }}/out
       MAX_RENDERS: ${{ inputs.max_renders || '600' }}
       TIME_BUDGET: "18000"
+      SHARD: ${{ matrix.part }}/${{ matrix.of }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -109,14 +118,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: previews-${{ matrix.source }}
+          name: previews-${{ matrix.source }}.s${{ matrix.part }}
           path: out/${{ matrix.source }}
           retention-days: 3
           if-no-files-found: ignore
 
   merge:
     needs: previews
-    if: always() && needs.previews.result != 'cancelled'
+    if: always() && needs.previews.result != 'cancelled' && needs.previews.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -1,6 +1,6 @@
 """Merge per-source render results into the previews branch checkout:  python render/merge.py <artifacts-dir>
 
-<artifacts-dir>/<source>/ holds results.json plus <name>.mp4 / <name>.jpg from render/run.py.
+<artifacts-dir>/<source>/ (or <source>.s<shard>/ for a sharded source) holds results.json plus <name>.mp4 / <name>.jpg from render/run.py.
 Updates $PREVIEWS_DIR/manifest.json, copies the files in, and drops previews of items no longer in the catalog.
 """
 import json
@@ -21,7 +21,7 @@ def main(art):
         res_file = src_dir / "results.json"
         if not res_file.exists():
             continue
-        source = src_dir.name
+        source = src_dir.name.split(".", 1)[0]  # "<source>" or "<source>.s<shard>"
         dest = c.PREVIEWS / source
         dest.mkdir(parents=True, exist_ok=True)
         for item_id, r in json.loads(res_file.read_text("utf-8")).items():
