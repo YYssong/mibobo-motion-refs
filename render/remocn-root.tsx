@@ -44,7 +44,8 @@ function Root() {
           calculateMetadata={async () => {
             const { config, values } = await loadDefaults(name);
             return {
-              durationInFrames: Math.round(config.getDurationInFrames?.(values) ?? config.durationInFrames),
+              // A preview needs the first few seconds, not a 40 s template: at most 10 s at 30 fps.
+              durationInFrames: Math.min(Math.round(config.getDurationInFrames?.(values) ?? config.durationInFrames), Math.round(config.fps * 10)),
               fps: config.fps,
               width: config.compositionWidth,
               height: config.compositionHeight,
