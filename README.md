@@ -9,6 +9,10 @@ mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录�
 | 来源 | 怎么取 | 条目 |
 |---|---|---|
 | [HyperFrames registry](https://github.com/heygen-com/hyperframes)（Apache-2.0） | `registry/registry.json` + 每个条目的 `registry-item.json` | 动画片段、组件、示例 |
+| [HyperFrames 官方宣传片](https://github.com/heygen-com/hyperframes-launches)（Apache-2.0） | 解析 `README.md` 表格 + 每个工程目录的 `meta.json` | 商业发布/宣传片完整模板 |
+| [html-video 模板库](https://github.com/nexu-io/html-video)（Apache-2.0） | `templates/*/template.html-video.yaml` | 自媒体/科普/数据/海报模板 |
+| [Editor Pro Max](https://github.com/Hainrixz/editor-pro-max)（MIT） | 解析 `src/Root.tsx` 里的 `<Composition>` | TikTok/Reels/Shorts/口播/播客模板 |
+| [RVE Remotion 模板库](https://github.com/reactvideoeditor/remotion-templates)（MIT） | 解析 `README.md` 分类表 + `templates/*.tsx` | 图表/片头/字幕/转场等 81 个模板 |
 | [Remotion 官方模板](https://www.remotion.dev/templates) | GitHub API 列 `remotion-dev` 下 `template-*` 仓库 | 模板 |
 | [remocn](https://github.com/Remocn/remocn)（MIT） | `registry/{remocn,remocn-templates,remocn-ui,remocn-icons}/registry.json` | 组件、模板、图标 |
 | [snapcn](https://github.com/shadcn-labs/snapcn)（MIT） | `public/r/registry.json` | 组件 |
@@ -35,11 +39,15 @@ mibobo 画布「动画参考」页（`canvas.mibobo.top/motion`）用的目录�
 
 ## 预览
 
-`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。条目多的来源分片并行：HyperFrames 3 台、remocn 4 台 runner，每台渲染待做列表里每隔 n 个取一个（环境变量 `SHARD=i/n`，产物名 `previews-<来源>.s<i>`）；公开仓库的 Actions 不收费，渲染也不用 token。产物：两份整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4，`<名字>.mp4` 480 px 宽，卡片里鼠标移上去播；`<名字>.hd.mp4` 最宽 960 px（原片更小时不放大），点预览放大时播；再加一张 480 px、取在动画后段的 jpg。manifest 里没有 `hd` 的旧预览会重新渲染一次。remocn 的 composition 是 1280×720，用 `--scale=0.75` 渲染到 960 px；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
+`daily.yml` 在目录之后按来源并行渲染预览（`render/run.py <来源>`），只渲染新增的、或来源文件变了的条目（按 git 对象 id 判断），每个来源一次最多 `MAX_RENDERS` 个、最多跑 5 小时，剩下的第二天接着做。条目多的来源分片并行：HyperFrames 3 台、remocn 4 台 runner，每台渲染待做列表里每隔 n 个取一个（环境变量 `SHARD=i/n`，产物名 `previews-<来源>.s<i>`）；公开仓库的 Actions 不收费，渲染也不用 token。产物：两份整段动画最长 6 秒（长的最多加速 2.5 倍）的 mp4（`<名字>.hd.mp4` 最宽 960 px，卡片小窗和放大窗口都优先播清晰版；`<名字>.mp4` 480 px 备用），以及一张最宽 960 px、取在动画后段的高清 jpg（`pv: 2`）。manifest 里没有 `hd` 的旧预览会重新渲染一次；已有 `hd` 但封面仍是旧版的可用 `render/upgrade_posters.py` 直接从 `hd.mp4` 重抽高清封面。remocn 的 composition 是 1280×720，用 `--scale=0.75` 渲染到 960 px；三处取帧都几乎没有明暗变化的算空白，不要。`render/merge.py` 把结果合进 `previews` 分支的 `<来源>/<名字>.{mp4,hd.mp4,jpg}` 和 `manifest.json`（失败的记下来，同一版本 14 天内不重试；目录里没了的条目连文件一起删）。
 
 | 来源 | 怎么渲染 |
 |---|---|
 | HyperFrames | `npx hyperframes render`：区块渲染它自己的 html，组件渲染自带的 `demo.html`，示例渲染整个目录 |
+| HyperFrames 官方宣传片 | 有现成 mp4 的直接转码；其余用 `git lfs pull --include=<dir>/**` 按需拉素材再 `npx hyperframes render` |
+| html-video 模板库 | `npx hyperframes render templates/<名字>/source` |
+| RVE Remotion 模板库 | 生成聚合 root 导入 `templates/*.tsx` 默认导出，按 960×540 打包一次再逐个 `remotion render` |
+| Editor Pro Max | 用仓库自带 `src/index.ts` 打包一次，按 `--scale=0.5` 渲染 8 个无需外置实拍视频的模板 |
 | remocn | 复制 `render/remocn-root.tsx`（每个组件一个 composition，用文档预览的默认参数，最长 10 秒）和 `render/remocn-config.ts`（把 tsconfig paths 变成 webpack alias）进去，打包一次再逐个 `remotion render` |
 | snapcn | 有官方演示视频的（`lib/demo-manifest.json`）直接下载 `media.snapcn.dev/demos/<名字>.mp4`；其余用 `render/snapcn-render-many.mts`（照 snapcn 自己的 `render-one.mts`，打包一次渲染多个） |
 | Remotion Bits | 为 `docs/src/bits/examples/` 下的示例生成一个 root，放进它的 `demo/` 项目里打包渲染；只有组件、没有示例文件的条目没有预览 |

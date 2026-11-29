@@ -29,7 +29,7 @@ def main(art):
             if r["ok"]:
                 for ext in ("mp4", "hd.mp4", "jpg"):
                     shutil.copy(src_dir / f"{name}.{ext}", dest / f"{name}.{ext}")
-                man["items"][item_id] = {"v": r["v"], "mp4": f"{source}/{name}.mp4", "hd": f"{source}/{name}.hd.mp4", "jpg": f"{source}/{name}.jpg", "dur": r.get("dur")}
+                man["items"][item_id] = {"v": r["v"], "mp4": f"{source}/{name}.mp4", "hd": f"{source}/{name}.hd.mp4", "jpg": f"{source}/{name}.jpg", "pv": c.POSTER_VERSION, "dur": r.get("dur")}
                 man["failed"].pop(item_id, None)
             else:
                 # Keep an older preview if there is one; just remember not to retry this version for a while.

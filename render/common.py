@@ -14,8 +14,9 @@ MAX_RENDERS = int(os.environ.get("MAX_RENDERS", "600"))
 # SHARD="i/n": this job renders every n-th pending item starting at i, so a big backlog runs on n runners at once.
 SHARD_INDEX, SHARD_COUNT = (int(x) for x in os.environ.get("SHARD", "0/1").split("/"))
 RETRY_FAILED_DAYS = 14
-# WIDTH: the small copy that plays inside the card. HD_WIDTH: the copy for the zoom window (never upscaled).
+# WIDTH: fallback small copy. HD_WIDTH: crisp copy used by both card small window and zoom window (never upscaled).
 WIDTH, HD_WIDTH, MAX_SECONDS, MAX_SPEEDUP = 480, 960, 6.0, 2.5
+POSTER_VERSION = 2
 # Stop starting new renders after this many seconds, so a job always ends inside the runner's 6 h and
 # the merge still gets what was done; the rest is picked up the next day.
 DEADLINE = time.time() + float(os.environ.get("TIME_BUDGET", str(5 * 3600)))
@@ -78,8 +79,21 @@ def _encode(raw, out, speed, scale, crf):
                "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], 180)
 
 
+def extract_poster(video, jpg, shown=None):
+    """Extract a crisp up-to-960 px JPG from the late part of the animation, skipping blank frames."""
+    dur = shown if shown is not None else duration(video)
+    if dur <= 0:
+        return False
+    for at in (0.7, 0.45, 0.9):  # poster: late in the animation, when most of it is on screen
+        sh(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{dur * at:.2f}", "-i", str(video), "-frames:v", "1",
+            "-vf", f"scale='min({HD_WIDTH},iw)':-2:flags=lanczos", "-q:v", "3", str(jpg)], 60)
+        if jpg.exists() and not _is_blank(jpg):
+            return True
+    return False
+
+
 def make_preview(raw, source, name):
-    """raw mp4 -> OUT/<source>/<name>.mp4 (480 px), <name>.hd.mp4 (up to 960 px) and .jpg.
+    """raw mp4 -> OUT/<source>/<name>.mp4 (480 px), <name>.hd.mp4 (up to 960 px) and .jpg (up to 960 px).
     Both videos are <= 6 s: the whole animation, sped up at most 2.5x. Returns (ok, info)."""
     dst = OUT / source
     dst.mkdir(parents=True, exist_ok=True)
@@ -94,13 +108,7 @@ def make_preview(raw, source, name):
     if not ok:
         return False, f"ffmpeg: {out[-200:]}"
     shown = min(dur, MAX_SECONDS * speed)
-    blank = True
-    for at in (0.7, 0.45, 0.9):  # poster: late in the animation, when most of it is on screen
-        sh(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{shown * at:.2f}", "-i", str(raw), "-frames:v", "1", "-vf", f"scale={WIDTH}:-2", "-q:v", "5", str(jpg)], 60)
-        if jpg.exists() and not _is_blank(jpg):
-            blank = False
-            break
-    if blank:
+    if not extract_poster(raw, jpg, shown):
         for f in (mp4, hd, jpg):
             f.unlink(missing_ok=True)
         return False, "blank frames"

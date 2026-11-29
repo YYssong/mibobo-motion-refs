@@ -52,7 +52,7 @@ jobs:
 
   previews:
     needs: catalog
-    if: inputs.previews != false
+    if: github.event_name != 'workflow_dispatch' || inputs.previews != false
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -63,6 +63,10 @@ jobs:
           - { source: hyperframes, repo: heygen-com/hyperframes, part: 0, of: 3 }
           - { source: hyperframes, repo: heygen-com/hyperframes, part: 1, of: 3 }
           - { source: hyperframes, repo: heygen-com/hyperframes, part: 2, of: 3 }
+          - { source: hyperframes-launches, repo: heygen-com/hyperframes-launches, part: 0, of: 1 }
+          - { source: html-video, repo: nexu-io/html-video, part: 0, of: 1 }
+          - { source: rve-templates, repo: reactvideoeditor/remotion-templates, part: 0, of: 1 }
+          - { source: editor-pro-max, repo: Hainrixz/editor-pro-max, part: 0, of: 1 }
           - { source: remocn, repo: Remocn/remocn, part: 0, of: 4 }
           - { source: remocn, repo: Remocn/remocn, part: 1, of: 4 }
           - { source: remocn, repo: Remocn/remocn, part: 2, of: 4 }
@@ -99,6 +103,8 @@ jobs:
           if [ "${{ matrix.source }}" = hyperframes ]; then
             git clone -q --depth 1 --filter=blob:none --sparse https://github.com/${{ matrix.repo }}.git src
             git -C src sparse-checkout set registry/blocks registry/components registry/examples
+          elif [ "${{ matrix.source }}" = hyperframes-launches ]; then
+            GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 https://github.com/${{ matrix.repo }}.git src
           else
             git clone -q --depth 1 https://github.com/${{ matrix.repo }}.git src
           fi
@@ -108,10 +114,12 @@ jobs:
         working-directory: src
         run: |
           case "${{ matrix.source }}" in
-            hyperframes) npx -y hyperframes@0.8.221 browser ensure ;;
+            hyperframes|hyperframes-launches|html-video) npx -y hyperframes@0.8.221 browser ensure ;;
             remocn) bun install --frozen-lockfile ;;
             snapcn) npx -y pnpm@10 install --frozen-lockfile ;;
             remotion-bits) npm ci --no-audit --no-fund && (cd demo && npm ci --no-audit --no-fund) ;;
+            rve-templates) npm init -y > /dev/null && npm i --no-audit --no-fund remotion@4 @remotion/cli@4 @remotion/bundler@4 @remotion/renderer@4 react@18 react-dom@18 typescript@5 @types/react@18 ;;
+            editor-pro-max) npm ci --no-audit --no-fund || npm install --no-audit --no-fund ;;
           esac
       - name: Render previews
         run: python render/run.py ${{ matrix.source }}

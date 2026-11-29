@@ -7,7 +7,16 @@ from net import gh, raw_text
 MIN_STARS = int(os.environ.get("MIN_STARS", "20"))
 
 # Repos already listed item by item from their registries; their repo card would be a duplicate.
-LIBRARY_REPOS = {"heygen-com/hyperframes", "remocn/remocn", "shadcn-labs/snapcn", "av/remotion-bits"}
+LIBRARY_REPOS = {
+    "heygen-com/hyperframes",
+    "heygen-com/hyperframes-launches",
+    "nexu-io/html-video",
+    "reactvideoeditor/remotion-templates",
+    "hainrixz/editor-pro-max",
+    "remocn/remocn",
+    "shadcn-labs/snapcn",
+    "av/remotion-bits",
+}
 
 SEARCHES = [
     "topic:remotion",

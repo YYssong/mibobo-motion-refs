@@ -19,6 +19,10 @@ ZH_CACHE = ROOT / "data" / "zh-cache.json"
 
 SOURCES = {
     "hyperframes": {"name": "HyperFrames registry", "url": "https://github.com/heygen-com/hyperframes", "license": "Apache-2.0", "fn": reg.hyperframes},
+    "hyperframes-launches": {"name": "HyperFrames 官方宣传片", "url": "https://github.com/heygen-com/hyperframes-launches", "license": "Apache-2.0", "fn": reg.hyperframes_launches},
+    "html-video": {"name": "html-video 模板库", "url": "https://github.com/nexu-io/html-video", "license": "Apache-2.0", "fn": reg.html_video},
+    "editor-pro-max": {"name": "Editor Pro Max 自媒体模板", "url": "https://github.com/Hainrixz/editor-pro-max", "license": "MIT", "fn": reg.editor_pro_max},
+    "rve-templates": {"name": "RVE Remotion 模板库", "url": "https://github.com/reactvideoeditor/remotion-templates", "license": "MIT", "fn": reg.rve_templates},
     "remotion-templates": {"name": "Remotion 官方模板", "url": "https://www.remotion.dev/templates", "license": None, "fn": reg.remotion_templates},
     "remocn": {"name": "remocn", "url": "https://github.com/Remocn/remocn", "license": "MIT", "fn": reg.remocn},
     "snapcn": {"name": "snapcn", "url": "https://github.com/shadcn-labs/snapcn", "license": "MIT", "fn": reg.snapcn},
