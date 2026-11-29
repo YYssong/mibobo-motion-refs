@@ -119,7 +119,7 @@ jobs:
             snapcn) npx -y pnpm@10 install --frozen-lockfile ;;
             remotion-bits) npm ci --no-audit --no-fund && (cd demo && npm ci --no-audit --no-fund) ;;
             rve-templates) npm init -y > /dev/null && npm i --no-audit --no-fund remotion@4 @remotion/cli@4 @remotion/bundler@4 @remotion/renderer@4 react@18 react-dom@18 typescript@5 @types/react@18 ;;
-            editor-pro-max) npm ci --no-audit --no-fund || npm install --no-audit --no-fund ;;
+            editor-pro-max) npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip || npm install --no-audit --no-fund --onnxruntime-node-install-cuda=skip ;;
           esac
       - name: Render previews
         run: python render/run.py ${{ matrix.source }}

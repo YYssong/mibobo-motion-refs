@@ -230,12 +230,27 @@ def rve_templates():
     picked, results = todo(c.catalog_items("rve-templates"), lambda it: versions.get(f"templates/{it['name']}.tsx")), {}
     if not picked:
         return c.write_results("rve-templates", results)
+    # Two templates import next/image; shim it to plain <img> so webpack bundles cleanly without Next.js.
+    shim_dir = SRC / "node_modules" / "next"
+    shim_dir.mkdir(parents=True, exist_ok=True)
+    (shim_dir / "image.js").write_text('const React = require("react"); module.exports = function Image({ fill, priority, unoptimized, ...p }) { return React.createElement("img", p); };\n', "utf-8")
+    allowed = {"react", "remotion", "next/image"}
+    bundleable = []
+    for it, v in picked:
+        txt = (SRC / "templates" / f"{it['name']}.tsx").read_text("utf-8", errors="ignore")
+        bad = [m for m in re.findall(r'from\s+["\']([^"\']+)["\']', txt) if m not in allowed]
+        if bad:
+            results[it["id"]] = {"v": v, "ok": False, "error": f"unsupported imports: {', '.join(bad)}"}
+        else:
+            bundleable.append((it, v))
+    if not bundleable:
+        return c.write_results("rve-templates", results)
     entry_dir = SRC / "mibobo-preview"
     entry_dir.mkdir(exist_ok=True)
     lines = ['import React from "react";', 'import { Composition, registerRoot } from "remotion";']
-    lines += [f'import C{i} from "../templates/{it["name"]}";' for i, (it, _) in enumerate(picked)]
+    lines += [f'import C{i} from "../templates/{it["name"]}";' for i, (it, _) in enumerate(bundleable)]
     lines += [
-        "const items = [" + ", ".join(f'["{it["name"]}", C{i}]' for i, (it, _) in enumerate(picked)) + "] as const;",
+        "const items = [" + ", ".join(f'["{it["name"]}", C{i}]' for i, (it, _) in enumerate(bundleable)) + "] as const;",
         'const Root = () => <>{items.map(([id, Comp]: any) => <Composition key={id} id={id} component={Comp} durationInFrames={90} fps={30} width={960} height={540} />)}</>;',
         "registerRoot(Root);",
     ]
@@ -246,7 +261,7 @@ def rve_templates():
     ok, out = c.sh(["npx", "remotion", "bundle", "mibobo-preview/root.tsx", "--out-dir", str(bundle)], timeout=900, cwd=SRC)
     if not ok:
         sys.exit(f"rve-templates bundle failed:\n{out}")
-    for it, v in picked:
+    for it, v in bundleable:
         if c.out_of_time():
             break
         raw = bundle.parent / f"{it['name']}.mp4"
